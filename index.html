@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OURFLIX — Private Memory Portfolio</title>
+
+  <!-- CryptoJS via secure CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js" integrity="sha512-Vj70Jx3k4fN3x+5AQ3BfIAs2sTQnK2Q2Y0RvrRZtGJPD7W82dManIeZDV4xQdlqzTeWY5Avzkdxl3pNGdisz8w==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <style>
+    :root {
+      --bg: #141414;
+      --black: #000000;
+      --white: #ffffff;
+      --red: #E50914;
+      --muted: #b3b3b3;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--white);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* LOGIN GATE (only visible initially) */
+    .login-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--black);
+      padding: 20px;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(20, 20, 20, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+
+    .logo {
+      color: var(--red);
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
+
+    .gate-subtitle {
+      color: var(--muted);
+      margin-bottom: 20px;
+      font-size: 0.95rem;
+    }
+
+    .gate-input {
+      width: 100%;
+      background: #2b2b2b;
+      color: var(--white);
+      border: 1px solid #3c3c3c;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      outline: none;
+      font-size: 1rem;
+    }
+
+    .gate-input:focus {
+      border-color: var(--red);
+    }
+
+    .unlock-btn {
+      width: 100%;
+      background: var(--red);
+      color: var(--white);
+      border: none;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+
+    .unlock-btn:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .error-msg {
+      margin-top: 12px;
+      color: #ff3b3b;
+      min-height: 20px;
+      font-size: 0.95rem;
+    }
+
+    /* MAIN APP HIDDEN BY DEFAULT */
+    #app {
+      display: none;
+    }
+
+    .hero {
+      min-height: 72vh;
+      display: flex;
+      align-items: flex-end;
+      padding: clamp(20px, 5vw, 60px);
+      background-size: cover;
+      background-position: center center;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(20,20,20,1) 10%, rgba(20,20,20,0.55) 55%, rgba(20,20,20,0.2) 100%);
+      z-index: -1;
+    }
+
+    .hero-content {
+      max-width: 620px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 6vw, 4rem);
+      line-height: 1.05;
+      margin-bottom: 14px;
+      font-weight: 800;
+    }
+
+    .hero p {
+      color: #e8e8e8;
+      font-size: clamp(0.95rem, 2.2vw, 1.1rem);
+      line-height: 1.5;
+    }
+
+    .section {
+      padding: 0 clamp(16px, 4vw, 40px) 40px;
+      margin-top: -50px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .row-title {
+      font-size: 1.4rem;
+      margin-bottom: 14px;
+      font-weight: 700;
+    }
+
+    .row-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: #555 #1a1a1a;
+    }
+
+    .row-scroll::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    .row-scroll::-webkit-scrollbar-thumb {
+      background: #555;
+      border-radius: 50px;
+    }
+
+    .poster {
+      flex: 0 0 180px;
+      height: 260px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #222;
+      cursor: pointer;
+      transition: transform 0.25s ease;
+      border: 1px solid rgba(255,255,255,0.08);
+      position: relative;
+    }
+
+    .poster img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .poster:hover {
+      transform: scale(1.06);
+      z-index: 3;
+    }
+
+    /* MODAL */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .modal.show {
+      display: flex;
+    }
+
+    .modal-content {
+      width: min(1000px, 100%);
+      aspect-ratio: 16/9;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.65);
+    }
+
+    .close {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      border: none;
+      background: rgba(0,0,0,0.6);
+      color: #fff;
+      font-size: 2rem;
+      line-height: 1;
+      cursor: pointer;
+      border-radius: 8px;
+      width: 44px;
+      height: 44px;
+      z-index: 2;
+    }
+
+    .modal iframe, .modal video {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (max-width: 640px) {
+      .poster {
+        flex-basis: 140px;
+        height: 210px;
+      }
+
+      .section {
+        margin-top: -30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login Gate -->
+  <div class="login-gate" id="loginGate">
+    <div class="gate-card">
+      <h1 class="logo">OURFLIX</h1>
+      <p class="gate-subtitle">Enter your passcode to unlock our private memory vault</p>
+      <input id="passwordInput" class="gate-input" type="password" placeholder="Enter password" autocomplete="off" />
+      <button id="unlockBtn" class="unlock-btn">Unlock</button>
+      <div id="errorMsg" class="error-msg"></div>
+    </div>
+  </div>
+
+  <!-- Main App (hidden by default) -->
+  <main id="app">
+    <section class="hero" id="heroBanner">
+      <div class="hero-content">
+        <h1>Our Story: Season 1</h1>
+        <p>
+          A collection of stolen glances, midnight laughs, soft promises, and little moments
+          that turned into forever. Press play on the memories we made together.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="row-title">Trending Memories</h2>
+      <div class="row-scroll" id="posterRow"></div>
+    </section>
+  </main>
+
+  <!-- Video Modal -->
+  <div class="modal" id="mediaModal">
+    <div class="modal-content" id="modalContent">
+      <button class="close" id="closeModal" aria-label="Close">&times;</button>
+      <iframe id="mediaFrame" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <script>
+    // NOTE: Replace these encrypted strings with your own CryptoJS.AES.encrypt(url, password).toString()
+    const encryptedConfig = {
+      heroImage: "U2FsdGVkX18dP39wWfYj6h9QArVFcQW0J9Izobf2I8M1b6RKi9+oYkW0k2f9G0qJfTj2lYQJmM2TX4Hb5NW6xw==",
+      memories: [
+        {
+          poster: "U2FsdGVkX1+3h8q4cxW/2mXxk6U3rl7t1w2UZYh7P5fG2j7j6QF6J0b4A2r2x3Q1J8o+8WQ3D7a1E9Lr0k6zMg==",
+          video: "U2FsdGVkX1+X8zX8b3qgQ4x8T3b9L0y1v9hA6k4S2nq4Qv9W5jJ2J8Q7fN3D7hY3x6R9gZ4L2nW8sE7aQ2w7nA=="
+        },
+        {
+          poster: "U2FsdGVkX1+g2Rk4n1Lx7kH8v3Q9fT5m2Yx1M6uR7nJ0dW3o8Qp4mS5lV9hA2kC4b7N1yT3uP5wR8qJ0mL2nQw==",
+          video: "U2FsdGVkX1+v7Dk3o8Qp2mS9nH4aK1cB5rT8yU0wE3qL6jV9xN2fG4hJ7kL0pQ3mR5tY8uI1oP4aS7dF0gH2jQ=="
+        },
+        {
+          poster: "U2FsdGVkX1+q4nM8zT1rV6bW9pL3hJ7kF2dS5gA8yN0uR3mQ6xC9vB2nM5kP8tY1wE4rT7uI0oP3aS6dF9gH2jQ==",
+          video: "U2FsdGVkX1+z8Lq2rT5yU9iO1pA4sD7fG0hJ3kL6mN9bV2cX5zA8dF1gH4jK7lP0qW3eR6tY9uI2oP5aS8dF1gQ=="
+        },
+        {
+          poster: "U2FsdGVkX1+5gH8jK1lP4qW7eR0tY3uI6oP9aS2dF5gH8jK1lP4qW7eR0tY3uI6oP9aS2dF5gH8jK1lP4qW7eR0w==",
+          video: "U2FsdGVkX1+1mN4bV7cX0zA3dF6gH9jK2lP5qW8eR1tY4uI7oP0aS3dF6gH9jK2lP5qW8eR1tY4uI7oP0aS3dF6g=="
+        },
+        {
+          poster: "U2FsdGVkX1+9pQ2wE5rT8yU1iO4aS7dF0gH3jK6lP9qW2eR5tY8uI1oP4aS7dF0gH3jK6lP9qW2eR5tY8uI1oP4a==",
+          video: "U2FsdGVkX1+2dF5gH8jK1lP4qW7eR0tY3uI6oP9aS2dF5gH8jK1lP4qW7eR0tY3uI6oP9aS2dF5gH8jK1lP4qW7eR=="
+        }
+      ]
+    };
+
+    const loginGate = document.getElementById("loginGate");
+    const app = document.getElementById("app");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const passwordInput = document.getElementById("passwordInput");
+    const errorMsg = document.getElementById("errorMsg");
+    const heroBanner = document.getElementById("heroBanner");
+    const posterRow = document.getElementById("posterRow");
+
+    const mediaModal = document.getElementById("mediaModal");
+    const closeModalBtn = document.getElementById("closeModal");
+    const mediaFrame = document.getElementById("mediaFrame");
+    const modalContent = document.getElementById("modalContent");
+
+    function decryptString(cipherText, password) {
+      const bytes = CryptoJS.AES.decrypt(cipherText, password);
+      return bytes.toString(CryptoJS.enc.Utf8);
+    }
+
+    function killPlaybackAndCloseModal() {
+      mediaFrame.src = ""; // instantly stop playback/audio
+      mediaModal.classList.remove("show");
+    }
+
+    function openVideo(url) {
+      const hasQuery = url.includes("?");
+      const autoplayUrl = url + (hasQuery ? "&" : "?") + "autoplay=1";
+      mediaFrame.src = autoplayUrl;
+      mediaModal.classList.add("show");
+    }
+
+    function renderPosters(memories) {
+      posterRow.innerHTML = "";
+      memories.forEach((item, idx) => {
+        const card = document.createElement("button");
+        card.className = "poster";
+        card.type = "button";
+        card.setAttribute("aria-label", `Open memory ${idx + 1}`);
+
+        const img = document.createElement("img");
+        img.src = item.poster;
+        img.alt = `Memory poster ${idx + 1}`;
+
+        card.appendChild(img);
+        card.addEventListener("click", () => openVideo(item.video));
+        posterRow.appendChild(card);
+      });
+    }
+
+    function unlock() {
+      errorMsg.textContent = "";
+      const password = passwordInput.value.trim();
+
+      if (!password) {
+        errorMsg.textContent = "Please enter password";
+        return;
+      }
+
+      try {
+        const heroUrl = decryptString(encryptedConfig.heroImage, password);
+
+        // Explicit validation check
+        if (!heroUrl || !heroUrl.startsWith("http")) {
+          throw new Error("Invalid decryption");
+        }
+
+        const decryptedMemories = encryptedConfig.memories.map((m) => {
+          const poster = decryptString(m.poster, password);
+          const video = decryptString(m.video, password);
+
+          if (!poster.startsWith("http") || !video.startsWith("http")) {
+            throw new Error("Invalid memory asset");
+          }
+
+          return { poster, video };
+        });
+
+        heroBanner.style.backgroundImage = `url('${heroUrl}')`;
+        renderPosters(decryptedMemories);
+
+        loginGate.style.display = "none";
+        app.style.display = "block";
+      } catch (err) {
+        app.style.display = "none";
+        loginGate.style.display = "flex";
+        errorMsg.textContent = "Wrong password! Try again ❤️";
+      }
+    }
+
+    unlockBtn.addEventListener("click", unlock);
+    passwordInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") unlock();
+    });
+
+    closeModalBtn.addEventListener("click", killPlaybackAndCloseModal);
+
+    mediaModal.addEventListener("click", (e) => {
+      if (!modalContent.contains(e.target)) {
+        killPlaybackAndCloseModal();
+      }
+    });
+  </script>
+</body>
+</html>
